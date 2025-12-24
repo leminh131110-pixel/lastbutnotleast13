@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.e">
     <title>Magic Christmas - Heart & 8 Photos</title>
     
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -112,7 +112,6 @@
             const phases = []; 
             
             for(let i=0; i<count; i++) {
-                // Tree
                 const h = Math.random() * CONFIG.treeHeight; 
                 const y = h - CONFIG.treeHeight / 2;
                 const maxR = (1 - (h / CONFIG.treeHeight)) * CONFIG.treeBaseRadius;
@@ -120,13 +119,11 @@
                 const theta = Math.random() * Math.PI * 2;
                 pTreeTargets.push(r * Math.cos(theta), y, r * Math.sin(theta));
 
-                // Explode
                 const u = Math.random(); const v = Math.random();
                 const phi = Math.acos(2 * v - 1); const lam = 2 * Math.PI * u;
                 const rad = CONFIG.explodeRadius * Math.cbrt(Math.random());
                 pExplodeTargets.push(rad * Math.sin(phi) * Math.cos(lam), rad * Math.sin(phi) * Math.sin(lam), rad * Math.cos(phi));
 
-                // Heart logic
                 const tHeart = Math.random() * Math.PI * 2;
                 let hx = 16 * Math.pow(Math.sin(tHeart), 3);
                 let hy = 13 * Math.cos(tHeart) - 5 * Math.cos(2*tHeart) - 2 * Math.cos(3*tHeart) - Math.cos(4*tHeart);
@@ -155,7 +152,8 @@
             const mat = new THREE.PointsMaterial({
                 size: size, map: textures[type], transparent: true, opacity: 1.0,
                 vertexColors: true, blending: (type === 'gift') ? THREE.NormalBlending : THREE.AdditiveBlending, 
-                depthWrite: false, sizeAttenuation: true
+                depthWrite: false, 
+                sizeAttenuation: true
             });
 
             const points = new THREE.Points(geo, mat);
@@ -193,7 +191,6 @@
                 group.rotation.y += (handRotY - group.rotation.y) * 0.1;
             }
             
-            // Brightness animation
             const count = positions.length / 3;
             for(let i=0; i<count; i++) {
                 let br = 0.8 + 0.4 * Math.sin(time * 5 + phases[i]);
@@ -209,8 +206,10 @@
             for(let i=0; i<8; i++) {
                 const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: photoTextures[i], side: THREE.DoubleSide }));
                 const border = new THREE.Mesh(borderGeo, borderMat);
-                border.position.z = -0.1; mesh.add(border);
-                mesh.visible = false; scene.add(mesh); photoMeshes.push(mesh);
+                border.position.z = -0.05; mesh.add(border);
+                mesh.visible = false;
+                mesh.renderOrder = 999; 
+                scene.add(mesh); photoMeshes.push(mesh);
             }
         }
 
@@ -250,16 +249,25 @@
             if (state === 'TREE') {
                 titleMesh.visible = true; starMesh.visible = true;
                 starMesh.rotation.z -= 0.02;
-                photoMeshes.forEach(m => { m.scale.lerp(new THREE.Vector3(0,0,0), 0.1); m.visible = false; });
+                photoMeshes.forEach(m => { 
+                    m.material.depthTest = true;
+                    m.scale.lerp(new THREE.Vector3(0,0,0), 0.1); 
+                    m.visible = false; 
+                });
             } else if (state === 'HEART') {
                 titleMesh.visible = false; starMesh.visible = false;
-                photoMeshes.forEach(m => { m.scale.lerp(new THREE.Vector3(0,0,0), 0.1); m.visible = false; });
+                photoMeshes.forEach(m => { 
+                    m.material.depthTest = true;
+                    m.scale.lerp(new THREE.Vector3(0,0,0), 0.1); 
+                    m.visible = false; 
+                });
             } else if (state === 'EXPLODE') {
                 titleMesh.visible = false; starMesh.visible = false;
                 const baseAngle = groupGold.rotation.y; const angleStep = (Math.PI * 2) / 8;
                 let maxZ = -999;
                 photoMeshes.forEach((mesh, i) => {
                     mesh.visible = true;
+                    mesh.material.depthTest = true; // Bật lại depth test khi đang xoay vòng
                     const angle = baseAngle + i * angleStep;
                     const zPos = Math.cos(angle) * CONFIG.photoOrbitRadius;
                     mesh.position.lerp(new THREE.Vector3(Math.sin(angle) * CONFIG.photoOrbitRadius, Math.sin(time + i) * 3, zPos), 0.1);
@@ -272,12 +280,17 @@
                 photoMeshes.forEach((mesh, i) => {
                     if (i === selectedIndex) {
                         mesh.visible = true;
-                        mesh.position.lerp(new THREE.Vector3(0, 0, 50), 0.1);
-                        mesh.scale.lerp(new THREE.Vector3(3.5, 3.5, 3.5), 0.1); 
+                        // FIX: Tắt kiểm tra độ sâu và đẩy renderOrder lên cao nhất để ảnh luôn đè lên hạt
+                        mesh.material.depthTest = false; 
+                        mesh.renderOrder = 9999; 
+                        
+                        mesh.position.lerp(new THREE.Vector3(0, 0, 60), 0.12);
+                        mesh.scale.lerp(new THREE.Vector3(5.0, 5.0, 5.0), 0.12); 
                         mesh.lookAt(camera.position);
                     } else {
+                        mesh.material.depthTest = true;
                         mesh.scale.lerp(new THREE.Vector3(0, 0, 0), 0.15);
-                        setTimeout(() => { if(state === 'PHOTO') mesh.visible = false; }, 200);
+                        if(mesh.scale.x < 0.05) mesh.visible = false;
                     }
                 });
             }
@@ -299,7 +312,6 @@
                 
                 if (results.multiHandLandmarks.length === 2) {
                     const h1 = results.multiHandLandmarks[0]; const h2 = results.multiHandLandmarks[1];
-                    // Chạm ngón trỏ và ngón cái 2 tay để ra hình tim
                     if (Math.hypot(h1[8].x - h2[8].x, h1[8].y - h2[8].y) < 0.15) { state = 'HEART'; return; }
                 }
 
